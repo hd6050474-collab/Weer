@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#eef3f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e151c" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Weer">
+<title>Weer</title>
+<style>
+/* Eén kolom: nu-kaart bovenaan, daaronder de week; een dag klapt open naar uren. */
+:root{
+  --bg:#eef3f8; --card:#ffffff; --ink:#14202b; --muted:#5b6b7a;
+  --rain:#1769c2; --line:#d9e2ea; --warm:#c2571a;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0e151c; --card:#17212b; --ink:#e8eef4; --muted:#93a3b3;
+    --rain:#5aa9f5; --line:#26333f; --warm:#f0935a;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  font-variant-numeric:tabular-nums;
+  padding:16px 16px 40px;
+  -webkit-tap-highlight-color:transparent;
+}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--rain);outline-offset:2px}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* kop */
+.top{display:flex;align-items:center;gap:8px}
+.top h1{font-size:20px;margin:0;flex:1;min-width:0;overflow-wrap:anywhere}
+.icon-btn{
+  width:44px;height:44px;border-radius:12px;border:1px solid var(--line);
+  background:var(--card);display:grid;place-items:center;flex:none;
+}
+.icon-btn svg{width:22px;height:22px}
+.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* nu */
+.now{background:var(--card);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.now-main{display:flex;align-items:center;gap:16px}
+.now-main svg{width:64px;height:64px;color:var(--muted);flex:none}
+.temp{font-size:64px;font-weight:700;line-height:1;letter-spacing:-2px}
+.desc{color:var(--muted);margin-top:4px}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0}
+.facts div{background:var(--bg);border-radius:12px;padding:10px 8px;text-align:center}
+.facts dt{font-size:12px;color:var(--muted)}
+.facts dd{margin:2px 0 0;font-weight:600}
+.status{font-size:13px;color:var(--muted);margin:0;min-height:18px}
+.status.err{color:var(--warm)}
+
+/* week */
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:4px 4px -6px}
+.days{list-style:none;margin:0;padding:0;background:var(--card);border-radius:20px;overflow:hidden}
+.days li+li{border-top:1px solid var(--line)}
+.day{
+  width:100%;border:0;background:none;text-align:left;
+  display:grid;grid-template-columns:1fr 28px 52px 76px 16px;align-items:center;gap:8px;
+  padding:14px 14px 14px 18px;min-height:56px;
+}
+.day .name{font-weight:600;text-transform:capitalize}
+.day svg.wx{width:26px;height:26px;color:var(--muted)}
+.pct{color:var(--rain);font-weight:600;text-align:right;font-size:14px}
+.minmax{text-align:right;white-space:nowrap}
+.minmax .lo{color:var(--muted)}
+.chev{width:14px;height:14px;color:var(--muted);transition:transform .15s}
+.day[aria-expanded="true"] .chev{transform:rotate(180deg)}
+
+/* uren */
+.hours{border-top:1px solid var(--line);background:var(--bg);padding:6px 10px 10px}
+.hrow{
+  display:grid;grid-template-columns:48px 24px 44px 1fr 64px;align-items:center;gap:8px;
+  padding:7px 8px;font-size:14px;
+}
+.hrow+.hrow{border-top:1px solid var(--line)}
+.hrow svg{width:20px;height:20px;color:var(--muted)}
+.hrow .t{font-weight:600}
+.hrow .r{color:var(--rain)}
+.hrow .w{color:var(--muted);text-align:right;white-space:nowrap}
+.hhead{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.hhead span:last-child{text-align:right}
+.none{padding:10px 8px;color:var(--muted);font-size:14px;margin:0}
+
+/* plaats */
+.place{background:var(--card);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.place form{display:flex;gap:8px}
+.place input{
+  flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg);padding:0 12px;
+}
+.btn{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:600}
+.btn.wide{width:100%}
+.results{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.results button{width:100%;text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 12px}
+.results small{color:var(--muted)}
+.foot{font-size:12px;color:var(--muted);text-align:center;margin:0}
+.foot a{color:inherit}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1 id="place">Weer</h1>
+    <button class="icon-btn" id="refresh" type="button" aria-label="Vernieuwen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+    </button>
+  </div>
+
+  <section class="now" aria-label="Nu">
+    <div class="now-main">
+      <span id="nowIcon"></span>
+      <div>
+        <div class="temp" id="nowTemp">–°</div>
+        <div class="desc" id="nowDesc">Locatie zoeken…</div>
+      </div>
+    </div>
+    <dl class="facts">
+      <div><dt>Voelt als</dt><dd id="fFeel">–</dd></div>
+      <div><dt>Regen vandaag</dt><dd id="fRain">–</dd></div>
+      <div><dt>Wind</dt><dd id="fWind">–</dd></div>
+    </dl>
+    <p class="status" id="status" role="status"></p>
+  </section>
+
+  <h2>Week</h2>
+  <ul class="days" id="days"></ul>
+
+  <section class="place" aria-label="Plaats">
+    <form id="searchForm">
+      <input id="q" type="search" placeholder="Andere plaats zoeken" autocomplete="off" aria-label="Plaats zoeken">
+      <button class="btn" type="submit">Zoek</button>
+    </form>
+    <ul class="results" id="results"></ul>
+    <button class="btn wide" id="gps" type="button">Gebruik mijn locatie (GPS)</button>
+  </section>
+
+  <p class="foot">Weerdata: <a href="https://open-meteo.com/">Open-Meteo</a></p>
+</main>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+  var loc = null;        // {lat, lon, name}
+  var mode = "gps";      // "gps" of "search"
+  var data = null;
+  var openDay = null;    // datum (YYYY-MM-DD) van de opengeklapte dag
+  var lastLoad = 0;
+  var busy = false;
+
+  /* ---------- opslag ---------- */
+  function save(){ try{ localStorage.setItem("weer.loc", JSON.stringify({loc:loc, mode:mode})); }catch(e){} }
+  function restore(){
+    try{
+      var s = JSON.parse(localStorage.getItem("weer.loc"));
+      if (s && s.loc && typeof s.loc.lat === "number"){ loc = s.loc; mode = s.mode === "search" ? "search" : "gps"; }
+    }catch(e){}
+  }
+
+  /* ---------- weercodes ---------- */
+  function wx(code){
+    if (code === 0) return ["Helder", "sun"];
+    if (code === 1) return ["Overwegend helder", "sun"];
+    if (code === 2) return ["Half bewolkt", "partly"];
+    if (code === 3) return ["Bewolkt", "cloud"];
+    if (code === 45 || code === 48) return ["Mist", "fog"];
+    if (code >= 51 && code <= 55) return ["Motregen", "rain"];
+    if (code === 56 || code === 57) return ["IJzel", "rain"];
+    if (code === 61) return ["Lichte regen", "rain"];
+    if (code === 63) return ["Regen", "rain"];
+    if (code === 65) return ["Zware regen", "rain"];
+    if (code === 66 || code === 67) return ["IJzel", "rain"];
+    if (code === 71) return ["Lichte sneeuw", "snow"];
+    if (code === 73) return ["Sneeuw", "snow"];
+    if (code === 75) return ["Zware sneeuw", "snow"];
+    if (code === 77) return ["Sneeuwkorrels", "snow"];
+    if (code >= 80 && code <= 82) return ["Buien", "rain"];
+    if (code === 85 || code === 86) return ["Sneeuwbuien", "snow"];
+    if (code === 95) return ["Onweer", "thunder"];
+    if (code === 96 || code === 99) return ["Onweer met hagel", "thunder"];
+    return ["Onbekend", "cloud"];
+  }
+  var CLOUD = '<path d="M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 11.5 3.3 3.3 0 0 0 7 18z"/>';
+  var CLOUD_UP = '<path d="M7 15h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 8.5 3.3 3.3 0 0 0 7 15z"/>';
+  var ICONS = {
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    partly: '<circle cx="8" cy="8" r="3"/><path d="M8 2v1.5M2 8h1.5M3.8 3.8l1 1M12.2 3.8l-1 1"/><path d="M9 20h8.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.3 14.5 2.8 2.8 0 0 0 9 20z"/>',
+    cloud: CLOUD,
+    fog: CLOUD_UP + '<path d="M5 18h14M7 21h10"/>',
+    rain: CLOUD_UP + '<path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+    snow: CLOUD_UP + '<path d="M8 19h.01M12 19h.01M16 19h.01M10 22h.01M14 22h.01"/>',
+    thunder: CLOUD_UP + '<path d="M13 15l-3 4h3l-2 4"/>'
+  };
+  function icon(kind, cls){
+    return '<svg class="' + (cls || "wx") + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[kind] + '</svg>';
+  }
+
+  /* ---------- hulp ---------- */
+  function deg(v){ return (v == null ? "–" : Math.round(v)) + "°"; }
+  function mm(v){ if (v == null) return "–"; return (v < 10 ? (Math.round(v * 10) / 10).toString().replace(".", ",") : Math.round(v)) + " mm"; }
+  function pct(v){ return v == null ? "–" : Math.round(v) + "%"; }
+  function status(msg, isErr){ var el = $("status"); el.textContent = msg || ""; el.className = "status" + (isErr ? " err" : ""); }
+  function setBusy(b){ busy = b; $("refresh").classList.toggle("spin", b); }
+  function dayName(iso, i){
+    if (i === 0) return "Vandaag";
+    if (i === 1) return "Morgen";
+    var p = iso.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString("nl-NL", {weekday:"long"});
+  }
+
+  /* ---------- data ophalen ---------- */
+  function forecastUrl(){
+    return "https://api.open-meteo.com/v1/forecast?latitude=" + loc.lat + "&longitude=" + loc.lon +
+      "&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m" +
+      "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m" +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max" +
+      "&timezone=auto&forecast_days=7";
+  }
+  function load(){
+    if (!loc) return;
+    setBusy(true);
+    fetch(forecastUrl()).then(function(r){
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    }).then(function(j){
+      data = j; lastLoad = Date.now();
+      render();
+      var t = new Date().toLocaleTimeString("nl-NL", {hour:"2-digit", minute:"2-digit"});
+      status("Bijgewerkt om " + t);
+    }).catch(function(){
+      status("Weer ophalen lukt niet. Controleer je internet en tik op vernieuwen.", true);
+    }).then(function(){ setBusy(false); });
+  }
+
+  function placeName(lat, lon){
+    fetch("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=" + lat + "&longitude=" + lon + "&localityLanguage=nl")
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(j){
+        var n = j && (j.city || j.locality || j.principalSubdivision);
+        if (n && loc && mode === "gps"){ loc.name = n; $("place").textContent = n; save(); }
+      }).catch(function(){});
+  }
+
+  function locate(){
+    if (!("geolocation" in navigator)){
+      status("Dit apparaat geeft geen locatie door. Zoek hieronder een plaats.", true);
+      if (loc) load();
+      return;
+    }
+    setBusy(true);
+    if (!loc) $("nowDesc").textContent = "Locatie zoeken…";
+    navigator.geolocation.getCurrentPosition(function(p){
+      var lat = +p.coords.latitude.toFixed(3), lon = +p.coords.longitude.toFixed(3);
+      var keep = loc && mode === "gps" && Math.abs(loc.lat - lat) < 0.02 && Math.abs(loc.lon - lon) < 0.02;
+      loc = {lat:lat, lon:lon, name: keep ? loc.name : "Mijn locatie"};
+      mode = "gps"; save();
+      $("place").textContent = loc.name;
+      load();
+      placeName(lat, lon);
+    }, function(err){
+      setBusy(false);
+      var msg = err && err.code === 1
+        ? "Locatie is geweigerd. Sta locatie toe voor deze pagina, of zoek hieronder een plaats."
+        : "Locatie niet gevonden. Zet GPS aan, of zoek hieronder een plaats.";
+      if (loc){ load(); } else { $("nowDesc").textContent = "Geen locatie"; }
+      status(msg, true);
+    }, {enableHighAccuracy:false, timeout:12000, maximumAge:300000});
+  }
+
+  function refresh(){
+    if (busy) return;
+    if (mode === "gps") locate(); else load();
+  }
+
+  /* ---------- tekenen ---------- */
+  function render(){
+    if (!data || !data.current || !data.daily) return;
+    var c = data.current, d = data.daily, w = wx(c.weather_code);
+    $("place").textContent = loc.name;
+    document.title = "Weer " + loc.name;
+    $("nowIcon").innerHTML = icon(w[1]);
+    $("nowTemp").textContent = deg(c.temperature_2m);
+    $("nowDesc").textContent = w[0];
+    $("fFeel").textContent = deg(c.apparent_temperature);
+    $("fRain").textContent = pct(d.precipitation_probability_max[0]) + " · " + mm(d.precipitation_sum[0]);
+    $("fWind").textContent = Math.round(c.wind_speed_10m) + " km/u";
+
+    var list = $("days"); list.innerHTML = "";
+    d.time.forEach(function(iso, i){
+      var dw = wx(d.weather_code[i]);
+      var li = document.createElement("li");
+      var open = openDay === iso;
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "day";
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      btn.setAttribute("aria-label", dayName(iso, i) + ", " + dw[0] + ", uren tonen");
+      btn.innerHTML =
+        '<span class="name"></span>' + icon(dw[1]) +
+        '<span class="pct">' + pct(d.precipitation_probability_max[i]) + '</span>' +
+        '<span class="minmax"><span class="lo">' + deg(d.temperature_2m_min[i]) + '</span> / ' + deg(d.temperature_2m_max[i]) + '</span>' +
+        '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+      btn.querySelector(".name").textContent = dayName(iso, i);
+      btn.addEventListener("click", function(){ openDay = open ? null : iso; render(); });
+      li.appendChild(btn);
+      if (open) li.appendChild(hoursFor(iso, i));
+      list.appendChild(li);
+    });
+  }
+
+  function hoursFor(iso, i){
+    var h = data.hourly, box = document.createElement("div");
+    box.className = "hours";
+    var from = i === 0 && data.current.time ? data.current.time.slice(0, 13) + ":00" : "";
+    var html = '<div class="hrow hhead"><span>Uur</span><span></span><span>Temp</span><span>Regen</span><span>Wind</span></div>';
+    var n = 0;
+    for (var k = 0; k < h.time.length; k++){
+      var t = h.time[k];
+      if (t.slice(0, 10) !== iso || (from && t < from)) continue;
+      var hw = wx(h.weather_code[k]);
+      var p = h.precipitation_probability ? h.precipitation_probability[k] : null;
+      var amount = h.precipitation[k];
+      html += '<div class="hrow"><span>' + t.slice(11, 16) + '</span>' + icon(hw[1]) +
+        '<span class="t">' + deg(h.temperature_2m[k]) + '</span>' +
+        '<span class="r">' + pct(p) + (amount > 0 ? " · " + mm(amount) : "") + '</span>' +
+        '<span class="w">' + Math.round(h.wind_speed_10m[k]) + ' km/u</span></div>';
+      n++;
+    }
+    box.innerHTML = n ? html : '<p class="none">Geen uren meer voor deze dag.</p>';
+    return box;
+  }
+
+  /* ---------- plaats zoeken ---------- */
+  $("searchForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var q = $("q").value.trim(), out = $("results");
+    if (q.length < 2) return;
+    out.innerHTML = "";
+    fetch("https://geocoding-api.open-meteo.com/v1/search?count=5&language=nl&name=" + encodeURIComponent(q))
+      .then(function(r){ if (!r.ok) throw new Error(); return r.json(); })
+      .then(function(j){
+        var res = j.results || [];
+        if (!res.length){
+          var li0 = document.createElement("li"); li0.className = "none";
+          li0.textContent = "Geen plaats gevonden voor “" + q + "”."; out.appendChild(li0); return;
+        }
+        res.forEach(function(r){
+          var li = document.createElement("li"), b = document.createElement("button");
+          b.type = "button";
+          var sub = [r.admin1, r.country].filter(Boolean).join(", ");
+          b.appendChild(document.createTextNode(r.name + " "));
+          var sm = document.createElement("small"); sm.textContent = sub; b.appendChild(sm);
+          b.addEventListener("click", function(){
+            loc = {lat:+r.latitude.toFixed(3), lon:+r.longitude.toFixed(3), name:r.name};
+            mode = "search"; openDay = null; save();
+            out.innerHTML = ""; $("q").value = "";
+            $("place").textContent = loc.name;
+            load(); window.scrollTo({top:0});
+          });
+          li.appendChild(b); out.appendChild(li);
+        });
+      }).catch(function(){
+        var li = document.createElement("li"); li.className = "none";
+        li.textContent = "Zoeken lukt niet. Controleer je internet."; out.appendChild(li);
+      });
+  });
+
+  $("gps").addEventListener("click", function(){ mode = "gps"; openDay = null; save(); locate(); });
+  $("refresh").addEventListener("click", refresh);
+
+  /* ---------- start + live verversen ---------- */
+  restore();
+  if (!loc){ loc = {lat:52.173, lon:5.292, name:"Soest"}; mode = "search"; }
+  if (loc){ $("place").textContent = loc.name; load(); }
+  if (mode === "gps") locate();
+  setInterval(function(){ if (!document.hidden) refresh(); }, 10 * 60 * 1000);
+  document.addEventListener("visibilitychange", function(){
+    if (!document.hidden && Date.now() - lastLoad > 5 * 60 * 1000) refresh();
+  });
+})();
+</script>
+</body>
+</html>
